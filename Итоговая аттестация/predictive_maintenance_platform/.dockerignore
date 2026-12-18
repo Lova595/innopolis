@@ -1,0 +1,11 @@
+.git
+.pytest_cache
+__pycache__
+*.py[cod]
+.env
+data/bronze
+data/silver
+data/gold/*.csv
+data/gold/*.npz
+mlruns
+notebooks

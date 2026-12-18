@@ -1,0 +1,45 @@
+# Environments and Python cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local configuration
+.env
+*.pem
+*.key
+
+# Databases and large datasets
+*.tar
+*.zip
+*.dump
+*.backup
+data/bronze/*
+data/silver/*
+data/gold/*
+!data/bronze/.gitkeep
+!data/silver/.gitkeep
+!data/gold/.gitkeep
+!data/sample/.gitkeep
+
+# Models and experiment artifacts
+artifacts/models/*
+artifacts/metrics/*
+artifacts/figures/*
+!artifacts/models/.gitkeep
+!artifacts/metrics/.gitkeep
+!artifacts/figures/.gitkeep
+mlruns/
+mlflow.db
+
+# Notebook and editor files
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
