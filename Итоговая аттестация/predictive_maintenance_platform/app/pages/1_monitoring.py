@@ -62,7 +62,13 @@ st.dataframe(
     filtered[visible_columns].head(200),
     use_container_width=True,
     hide_index=True,
-    column_config={"Риск, %": st.column_config.ProgressColumn(min_value=0, max_value=100)},
+    column_config={
+        "Риск, %": st.column_config.ProgressColumn(
+            min_value=0,
+            max_value=100,
+            format="%.2f",
+        )
+    },
 )
 
 st.download_button(
