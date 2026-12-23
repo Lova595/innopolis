@@ -11,23 +11,41 @@
 
 ОСНОВНОЙ СПОСОБ ПРОВЕРКИ: DOCKER
 ================================
-Требования: Docker Engine и плагин Docker Compose.
+Требования:
+- Linux: Docker Engine и плагин Docker Compose.
+- Windows/macOS: Docker Desktop.
+- Свободные порты: 5000, 8000 и 8501.
 
 1. Распакуйте архив.
 2. Перейдите в папку predictive_maintenance_platform, содержащую
    docker-compose.yml.
-3. Выполните:
+   На Windows рекомендуется использовать короткий путь без кириллицы,
+   например C:\projects\predictive_maintenance_platform.
+3. Создайте файл .env.
+
+   Linux/macOS:
 
    cp .env.example .env
+
+   Windows PowerShell:
+
+   Copy-Item .env.example .env
+
+   Windows CMD:
+
+   copy .env.example .env
+
+4. Запустите сервисы. Команда одинакова для всех ОС:
+
    docker compose up --build
 
-4. После запуска откройте:
+5. После запуска откройте:
 
    Streamlit: http://localhost:8501
    FastAPI:   http://localhost:8000/docs
    MLflow:    http://localhost:5000
 
-5. Для остановки нажмите Ctrl+C и выполните:
+6. Для остановки нажмите Ctrl+C и выполните:
 
    docker compose down
 
@@ -38,11 +56,35 @@ FastAPI и Streamlit устанавливают зависимости толь�
 =============================
 Проект рассчитан на Python 3.11.
 
+Linux/macOS:
+
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 cp .env.example .env
+pytest -q
+
+Windows PowerShell:
+
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+pytest -q
+
+Если PowerShell блокирует Activate.ps1:
+
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+Windows CMD:
+
+py -3.11 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+copy .env.example .env
 pytest -q
 
 Ожидаемый результат тестов: 9 passed.
@@ -51,9 +93,9 @@ pytest -q
 
 uvicorn services.api.main:app --reload --host 0.0.0.0 --port 8000
 
-Запуск Streamlit в отдельном терминале из корня проекта:
+Запуск Streamlit в отдельном терминале из корня проекта после активации того
+же виртуального окружения:
 
-source .venv/bin/activate
 streamlit run app/streamlit_app.py
 
 ЭКСПЕРИМЕНТ С 1D CNN
@@ -74,10 +116,26 @@ requirements.txt и requirements-cnn.txt не требуется.
 После запуска Docker Compose, находясь в локальном Python-окружении с
 установленным requirements.txt, выполните из корня проекта:
 
+Универсальная команда для Linux, macOS и Windows:
+
+python scripts/log_existing_experiments.py
+
+Сокращённая команда для Linux/macOS при наличии make:
+
 make log-mlflow
 
 Эксперимент predictive-maintenance появится по адресу http://localhost:5000.
 Повторный запуск команды не дублирует уже зарегистрированные результаты.
+
+ТИПОВЫЕ ПРОБЛЕМЫ
+=================
+- Docker daemon недоступен: запустите Docker Engine или Docker Desktop.
+- Порт занят: освободите порт 5000, 8000 или 8501.
+- Не найден .env: скопируйте .env.example командой для своей ОС.
+- MLflow пустой: при запущенных контейнерах выполните
+  python scripts/log_existing_experiments.py.
+- На Windows возникают ошибки пути: переместите проект в короткий каталог без
+  кириллицы и пробелов.
 
 СОСТАВ АРХИВА
 =============

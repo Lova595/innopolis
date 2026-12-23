@@ -85,12 +85,43 @@ predictive_maintenance_platform/
 
 ## Быстрый запуск через Docker
 
-Это основной и рекомендуемый способ проверки приложения. Нужны Docker Engine
-и плагин Docker Compose. Все команды выполняются **из корня распакованного
-проекта**, где расположен файл `docker-compose.yml`.
+Это основной и рекомендуемый способ проверки приложения на любой операционной
+системе.
+
+Требования:
+
+- Linux — Docker Engine и плагин Docker Compose;
+- Windows или macOS — Docker Desktop;
+- свободные локальные порты `5000`, `8000` и `8501`.
+
+Распакуйте архив и перейдите в каталог `predictive_maintenance_platform`, где
+расположен файл `docker-compose.yml`. На Windows рекомендуется использовать
+короткий путь без кириллицы, например
+`C:\projects\predictive_maintenance_platform`.
+
+Создайте рабочий файл `.env`.
+
+Linux и macOS:
 
 ```bash
 cp .env.example .env
+```
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Windows CMD:
+
+```cmd
+copy .env.example .env
+```
+
+Запустите сервисы. Команда одинакова для всех операционных систем:
+
+```bash
 docker compose up --build
 ```
 
@@ -101,7 +132,7 @@ docker compose up --build
 - health check — <http://localhost:8000/health>
 - MLflow — <http://localhost:5000>
 
-Для остановки нажмите `Ctrl+C`, затем выполните:
+Для остановки нажмите `Ctrl+C`, затем выполните на любой ОС:
 
 ```bash
 docker compose down
@@ -113,8 +144,9 @@ docker compose down
 
 ## Проверка и запуск без Docker
 
-Проект рассчитан на Python 3.11. Локальное имя Conda-окружения не требуется —
-можно создать обычное виртуальное окружение:
+Проект рассчитан на Python 3.11. Локальное имя Conda-окружения не требуется.
+
+### Linux и macOS
 
 ```bash
 python3.11 -m venv .venv
@@ -125,16 +157,47 @@ cp .env.example .env
 pytest -q
 ```
 
-Запуск API:
+### Windows PowerShell
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+pytest -q
+```
+
+Если PowerShell запрещает активацию виртуального окружения, разрешите запуск
+локальных скриптов для текущего пользователя и повторите активацию:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+### Windows CMD
+
+```cmd
+py -3.11 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+copy .env.example .env
+pytest -q
+```
+
+Ожидаемый результат проверки: `9 passed`.
+
+После установки зависимостей запустите API из корня проекта:
 
 ```bash
 uvicorn services.api.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-В отдельном терминале активируйте то же окружение и запустите Streamlit:
+В отдельном терминале активируйте то же виртуальное окружение командой для
+вашей ОС и запустите Streamlit:
 
 ```bash
-source .venv/bin/activate
 streamlit run app/streamlit_app.py
 ```
 
@@ -157,7 +220,15 @@ python -m pip install -r requirements-cnn.txt
 
 После запуска Docker Compose сохранённые метрики и модели можно перенести из
 `artifacts` в MLflow. Команда выполняется из корня проекта в локальном
-окружении, где установлен `requirements.txt`:
+окружении, где установлен `requirements.txt`.
+
+Универсальная команда для Linux, macOS и Windows:
+
+```bash
+python scripts/log_existing_experiments.py
+```
+
+В Linux и macOS также доступна сокращённая команда через `make`:
 
 ```bash
 make log-mlflow
@@ -169,6 +240,19 @@ make log-mlflow
 
 MLflow принимает артефакты через HTTP (`--serve-artifacts`), поэтому локальному
 процессу не требуется доступ к внутреннему пути контейнера.
+
+## Типовые проблемы запуска
+
+- **Docker daemon недоступен** — запустите Docker Engine или Docker Desktop.
+- **Порт уже занят** — остановите процесс, использующий порт `5000`, `8000` или
+  `8501`, и повторите запуск.
+- **Не найден `.env`** — скопируйте `.env.example` командой для своей ОС.
+- **MLflow открылся без экспериментов** — при запущенных контейнерах выполните
+  `python scripts/log_existing_experiments.py`.
+- **PowerShell блокирует `Activate.ps1`** — примените команду
+  `Set-ExecutionPolicy` из раздела локального запуска.
+- **Docker испытывает проблемы с путём на Windows** — переместите проект в
+  короткий каталог без кириллицы и пробелов.
 
 ## Подготовка данных
 
