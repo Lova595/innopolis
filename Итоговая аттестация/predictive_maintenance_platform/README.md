@@ -1,11 +1,13 @@
 # Predictive Maintenance Platform
 
 Учебный end-to-end проект по теме №22 «Машиностроительная промышленность».
-Платформа готовит телеметрию, обучает модели риска поломки в следующие 6 часов,
-сравнивает их во времени и предоставляет FastAPI/Streamlit MVP.
+Платформа подготавливает телеметрию, оценивает риск поломки оборудования в
+следующие 6 часов, сравнивает модели во времени и предоставляет MVP на базе
+FastAPI и Streamlit.
 
-> **Статус: исследовательский MVP в shadow mode.** Модель не управляет
-> оборудованием и не заменяет решение инженера.
+> **Статус: исследовательский MVP в shadow mode.** Система не останавливает
+> оборудование и не создаёт обязательные заявки. Все рекомендации должен
+> подтвердить инженер.
 
 ## Бизнес-задача
 
@@ -15,8 +17,8 @@
 - `1` — произойдёт событие `BREAKDOWN`.
 
 Практический результат — рейтинг машин для дополнительной проверки. Из-за
-редкого класса и нестабильности на будущем периоде автоматическая остановка
-запрещена.
+редкого целевого класса и нестабильности качества на будущем периоде
+автоматическая остановка оборудования запрещена.
 
 ## Что реализовано
 
@@ -38,12 +40,13 @@
 
 | Эксперимент | ROC-AUC test | PR-AUC test | Решение |
 |---|---:|---:|---|
-| Часовая Logistic Regression | 0,5331 | 0,0176 | Только исследовательский baseline |
+| Часовая Logistic Regression | 0,5331 | 0,0176 | Исследовательский baseline |
 | Sequence Logistic Regression | 0,5746 | 0,0173 | Слабый сигнал |
 | 1D CNN | 0,4406 | 0,0116 | Отклонена |
 
-1D CNN была лучше на validation, но не обобщилась на будущий тестовый период.
-Подробности приведены в [model card](docs/model_card.md).
+1D CNN показала лучший результат на validation, но не обобщилась на будущий
+тестовый период. В готовом сервисе используется сохранённая Logistic
+Regression. Подробности приведены в [model card](docs/model_card.md).
 
 ## Архитектура
 
@@ -58,10 +61,12 @@ flowchart LR
     G --> F
 ```
 
-Подробности: [архитектура](docs/architecture.md),
-[каталог данных](docs/data_catalog.md), [runbook](docs/runbook.md).
+Дополнительная документация:
+[архитектура](docs/architecture.md),
+[каталог данных](docs/data_catalog.md),
+[runbook](docs/runbook.md).
 
-## Структура
+## Структура проекта
 
 ```text
 predictive_maintenance_platform/
@@ -70,66 +75,89 @@ predictive_maintenance_platform/
 ├── src/                 # data, models, evaluation, monitoring
 ├── sql/                 # Source -> Silver -> Target -> Gold
 ├── notebooks/           # исследования 01–07
-├── scripts/             # воспроизводимые экспорты
+├── scripts/             # воспроизводимые экспорты и MLflow-логирование
 ├── docs/                # архитектура, model card, runbook
 ├── tests/               # API и доменные проверки
 ├── docker/              # контейнеры API, UI, MLflow
-├── data/                # локальные данные, исключены из Git
-└── artifacts/           # модели и метрики, исключены из Git
+├── data/                # подготовленные данные
+└── artifacts/           # модели, метрики и результаты экспериментов
 ```
 
-## Локальный запуск
+## Быстрый запуск через Docker
+
+Это основной и рекомендуемый способ проверки приложения. Нужны Docker Engine
+и плагин Docker Compose. Все команды выполняются **из корня распакованного
+проекта**, где расположен файл `docker-compose.yml`.
 
 ```bash
-conda activate ds_school21
 cp .env.example .env
-python -m pip install -r requirements.txt
-pytest -q
-```
-
-API:
-
-```bash
-uvicorn services.api.main:app --reload --port 8000
-```
-
-Streamlit в отдельном терминале:
-
-```bash
-streamlit run app/streamlit_app.py
-```
-
-Адреса:
-
-- Streamlit: <http://localhost:8501>
-- OpenAPI: <http://localhost:8000/docs>
-- health check: <http://localhost:8000/health>
-
-## Подготовка данных
-
-После создания материализованных представлений:
-
-```bash
-python scripts/export_gold_dataset.py
-python scripts/export_sequence_dataset.py
-```
-
-## Docker Compose
-
-```bash
 docker compose up --build
 ```
 
-Сервисы:
+После запуска откройте:
 
 - Streamlit — <http://localhost:8501>
-- FastAPI — <http://localhost:8000>
+- FastAPI / OpenAPI — <http://localhost:8000/docs>
+- health check — <http://localhost:8000/health>
 - MLflow — <http://localhost:5000>
 
-### Регистрация экспериментов в MLflow
+Для остановки нажмите `Ctrl+C`, затем выполните:
 
-После запуска Docker Compose перенесите сохранённые ноутбуками метрики и модели
-из `artifacts` в MLflow:
+```bash
+docker compose down
+```
+
+> Для запуска готового приложения достаточно основного файла
+> `requirements.txt`: Docker-образы FastAPI и Streamlit устанавливают
+> зависимости именно из него. PyTorch для работы сервиса не требуется.
+
+## Проверка и запуск без Docker
+
+Проект рассчитан на Python 3.11. Локальное имя Conda-окружения не требуется —
+можно создать обычное виртуальное окружение:
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+cp .env.example .env
+pytest -q
+```
+
+Запуск API:
+
+```bash
+uvicorn services.api.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+В отдельном терминале активируйте то же окружение и запустите Streamlit:
+
+```bash
+source .venv/bin/activate
+streamlit run app/streamlit_app.py
+```
+
+## Зависимости 1D CNN
+
+`requirements-cnn.txt` содержит PyTorch и нужен только для повторного запуска
+эксперимента с 1D CNN из `notebooks/07_sequence_model.ipynb`. Сначала
+установите основные зависимости, затем дополнительные:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-cnn.txt
+```
+
+Для запуска приложения, API и обычных тестов устанавливать
+`requirements-cnn.txt` **не нужно**. Объединять два файла зависимостей также не
+нужно.
+
+## Регистрация экспериментов в MLflow
+
+После запуска Docker Compose сохранённые метрики и модели можно перенести из
+`artifacts` в MLflow. Команда выполняется из корня проекта в локальном
+окружении, где установлен `requirements.txt`:
 
 ```bash
 make log-mlflow
@@ -139,10 +167,22 @@ make log-mlflow
 модели и сравнение Sequence Logistic Regression с 1D CNN. Повторный запуск не
 дублирует уже зарегистрированные результаты.
 
-MLflow настроен на приём артефактов через HTTP (`--serve-artifacts`), поэтому
-локальному процессу не требуется доступ к внутреннему пути контейнера.
+MLflow принимает артефакты через HTTP (`--serve-artifacts`), поэтому локальному
+процессу не требуется доступ к внутреннему пути контейнера.
 
-## Пример API
+## Подготовка данных
+
+Для повторного экспорта наборов после создания материализованных представлений:
+
+```bash
+python scripts/export_gold_dataset.py
+python scripts/export_sequence_dataset.py
+```
+
+Подготовленные данные, модели и метрики, необходимые для проверки готового MVP,
+уже включены в архив итоговой аттестации.
+
+## Пример API-запроса
 
 ```bash
 curl -X POST http://localhost:8000/predict \
@@ -161,8 +201,9 @@ curl -X POST http://localhost:8000/predict \
   }'
 ```
 
-Отсутствующие признаки отмечаются в `missing_features`; решение остаётся за
-инженером. Для штатного пакетного инференса следует передавать полный Gold-набор.
+Отсутствующие признаки отмечаются в `missing_features`; итоговое решение
+остаётся за инженером. Для штатного пакетного инференса следует передавать
+полный Gold-набор признаков.
 
 ## Качество и безопасность
 

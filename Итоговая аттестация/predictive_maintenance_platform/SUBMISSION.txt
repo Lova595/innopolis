@@ -1,0 +1,87 @@
+ИТОГОВАЯ АТТЕСТАЦИЯ
+
+Автор: Любовь Шумилова
+Проект: платформа предиктивного обслуживания промышленного оборудования
+
+НАЗНАЧЕНИЕ
+==========
+Система оценивает риск поломки оборудования в следующие 6 часов и формирует
+приоритетный список машин для проверки. Проект является исследовательским MVP
+и работает только в shadow mode: решение об обслуживании принимает инженер.
+
+ОСНОВНОЙ СПОСОБ ПРОВЕРКИ: DOCKER
+================================
+Требования: Docker Engine и плагин Docker Compose.
+
+1. Распакуйте архив.
+2. Перейдите в папку predictive_maintenance_platform, содержащую
+   docker-compose.yml.
+3. Выполните:
+
+   cp .env.example .env
+   docker compose up --build
+
+4. После запуска откройте:
+
+   Streamlit: http://localhost:8501
+   FastAPI:   http://localhost:8000/docs
+   MLflow:    http://localhost:5000
+
+5. Для остановки нажмите Ctrl+C и выполните:
+
+   docker compose down
+
+Для запуска готового сервиса достаточно requirements.txt. Docker-образы
+FastAPI и Streamlit устанавливают зависимости только из этого файла.
+
+ЛОКАЛЬНАЯ ПРОВЕРКА БЕЗ DOCKER
+=============================
+Проект рассчитан на Python 3.11.
+
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+cp .env.example .env
+pytest -q
+
+Ожидаемый результат тестов: 9 passed.
+
+Запуск API:
+
+uvicorn services.api.main:app --reload --host 0.0.0.0 --port 8000
+
+Запуск Streamlit в отдельном терминале из корня проекта:
+
+source .venv/bin/activate
+streamlit run app/streamlit_app.py
+
+ЭКСПЕРИМЕНТ С 1D CNN
+====================
+В готовом сервисе используется сохранённая Logistic Regression. Файл
+requirements-cnn.txt добавляет PyTorch и нужен только для повторного запуска
+эксперимента из notebooks/07_sequence_model.ipynb.
+
+После установки основных зависимостей выполните:
+
+python -m pip install -r requirements-cnn.txt
+
+Для приложения, API и обычных тестов этот шаг не нужен. Объединять
+requirements.txt и requirements-cnn.txt не требуется.
+
+РЕГИСТРАЦИЯ ЭКСПЕРИМЕНТОВ В MLFLOW
+==================================
+После запуска Docker Compose, находясь в локальном Python-окружении с
+установленным requirements.txt, выполните из корня проекта:
+
+make log-mlflow
+
+Эксперимент predictive-maintenance появится по адресу http://localhost:5000.
+Повторный запуск команды не дублирует уже зарегистрированные результаты.
+
+СОСТАВ АРХИВА
+=============
+Ноутбуки 01–07, SQL, исходный код, тесты, Docker-конфигурация, подготовленные
+Gold-данные, обученные модели, метрики и артефакты экспериментов.
+
+Подробное описание проекта, архитектуры и ограничений приведено в README.md.
