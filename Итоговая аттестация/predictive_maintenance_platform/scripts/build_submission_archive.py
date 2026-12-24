@@ -15,11 +15,20 @@ from pathlib import Path, PurePosixPath
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUTPUT = PROJECT_ROOT / "dist" / "predictive_maintenance_submission.zip"
+OUTPUT_DIR = PROJECT_ROOT / "dist"
+
+FULL_ONLY_FILES = {
+    "data/bronze/manufacturing.tar",
+    "data/silver/minute_telemetry.parquet",
+    "data/silver/failure_target_hourly.parquet",
+    "data/silver/silver.metadata.json",
+}
 ARCHIVE_ROOT = "predictive_maintenance_platform"
 
 REQUIRED_FILES = [
     "README.md",
+    "docs/user_guide.md",
+    "docs/runbook.md",
     "scripts/export_silver_dataset.py",
     "artifacts/metrics/sequence_split_indices.npz",
     "artifacts/metrics/sequence_samples_with_split.parquet",
@@ -86,8 +95,11 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def is_included(path: Path) -> bool:
+def is_included(path: Path, mode: str = "full") -> bool:
     relative = path.relative_to(PROJECT_ROOT)
+
+    if mode == "minimal" and relative.as_posix() in FULL_ONLY_FILES:
+        return False
 
     if not path.is_file() or path.is_symlink():
         return False
@@ -126,8 +138,15 @@ def is_included(path: Path) -> bool:
     return True
 
 
-def validate() -> list[str]:
-    return [name for name in REQUIRED_FILES if not (PROJECT_ROOT / name).is_file()]
+def validate(mode: str = "full") -> list[str]:
+    return [
+        name for name in REQUIRED_FILES
+        if not (mode == "minimal" and name in FULL_ONLY_FILES)
+        and (
+            not (PROJECT_ROOT / name).is_file()
+            or not is_included(PROJECT_ROOT / name, mode)
+        )
+    ]
 
 
 def installed_versions() -> str:
@@ -155,11 +174,11 @@ def installed_versions() -> str:
     return "\n".join(lines) + "\n"
 
 
-def build(output: Path) -> tuple[int, int]:
+def build(output: Path, mode: str = "full") -> tuple[int, int]:
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     files = sorted(
-        (path for path in PROJECT_ROOT.rglob("*") if is_included(path)),
+        (path for path in PROJECT_ROOT.rglob("*") if is_included(path, mode)),
         key=lambda path: path.as_posix(),
     )
     manifest_files = []
@@ -172,6 +191,10 @@ def build(output: Path) -> tuple[int, int]:
 
     manifest = {
         "project": "predictive-maintenance-platform",
+        "archive_mode": mode,
+        "excluded_data_files": (
+            sorted(FULL_ONLY_FILES) if mode == "minimal" else []
+        ),
         "author": "Любовь Шумилова",
         "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "python": sys.version,
@@ -201,11 +224,23 @@ def build(output: Path) -> tuple[int, int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--mode",
+        choices=("full", "minimal"),
+        default="full",
+    )
+    parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
 
-    missing = validate()
+    if args.output is None:
+        args.output = OUTPUT_DIR / (
+            f"predictive_maintenance_submission_{args.mode}.zip"
+        )
+
+    print(f"Режим сборки: {args.mode}")
+
+    missing = validate(args.mode)
     if missing:
         print("Не хватает обязательных файлов:")
         for name in missing:
@@ -215,12 +250,18 @@ def main() -> None:
     if args.check_only:
         return
 
-    count, total_size = build(args.output)
+    count, total_size = build(args.output, args.mode)
     archive_size = args.output.stat().st_size
     print(f"Архив создан: {args.output}")
     print(f"Файлов: {count}")
     print(f"Исходный объём: {total_size / 1024 / 1024:.2f} МБ")
-    print(f"Размер архива: {archive_size / 1024 / 1024:.2f} МБ")
+    print(f"Размер архива: {archive_size / 1024 / 1024:.2f} МиБ")
+    print(f"Размер в байтах: {archive_size:,}")
+
+    if args.mode == "minimal":
+        if archive_size >= 50_000_000:
+            raise SystemExit("Минимальный архив превышает лимит 50 МБ.")
+        print("Ограничение 50 МБ соблюдено.")
 
 
 if __name__ == "__main__":
