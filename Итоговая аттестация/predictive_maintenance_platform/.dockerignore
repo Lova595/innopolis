@@ -9,3 +9,9 @@ data/gold/*.csv
 data/gold/*.npz
 mlruns
 notebooks
+
+dist/
+.venv/
+venv/
+*.pem
+*.key
